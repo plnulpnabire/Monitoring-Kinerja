@@ -14,6 +14,13 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--li
 .s{display:inline-block;padding:0 8px;border-radius:9px;color:#fff;white-space:nowrap}.Baik{background:#137a3f}.Hati{background:#ffc400;color:#102a43}.Masalah{background:#c62828}
 .big{font-size:44px;font-weight:700}form{display:flex;gap:8px;flex-wrap:wrap}.g{height:300px;position:relative}
 #rangka{display:flex;align-items:flex-start;max-width:1350px;margin:auto}#nav{display:flex;flex-direction:column;gap:6px;padding:16px;min-width:180px}#nav:empty{display:none}#nav button{text-align:left}main{flex:1;min-width:0}@media(max-width:700px){#rangka{display:block}#nav{flex-direction:row;overflow-x:auto}}
+#rangka{max-width:none;align-items:stretch}#nav{background:#00677a;min-width:150px;min-height:100vh}#nav button{background:transparent;color:#fff;border:0}#nav button.on{background:#fff;color:#00677a}#nav i{font-style:normal}
+.filter{display:flex;gap:12px;flex-wrap:wrap}.kartu{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;grid-auto-flow:dense}.grid section,.kartu section{min-width:0;border-radius:8px}h3{font-size:14px;margin:0 0 8px}
+.g{height:240px}.lebar{grid-column:span 2}.penuh{grid-column:1/-1}.tinggi{grid-row:span 3}.tinggi .g{height:720px}
+@media(max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){#nav{position:fixed;bottom:0;left:0;right:0;z-index:9;min-height:0;padding:4px;justify-content:space-around;gap:0}#nav button{text-align:center;font-size:11px;padding:4px;flex:1}#nav i{display:block;font-size:18px}
+main{padding:10px 10px 80px}h1{font-size:16px}.kartu{grid-template-columns:repeat(2,1fr);gap:8px}.grid{grid-template-columns:minmax(0,1fr)}.lebar,.tinggi{grid-column:auto;grid-row:auto}.big{font-size:30px}input,select,textarea{font-size:16px}form>*{width:100%}input.n{width:80px}}
 </style></head><body>
 <header><h1>PLN ULP Nabire Kota: Kinerja 2026</h1><div id="who"></div></header><div id="rangka"><nav id="nav"></nav><main><div id="app"></div></main></div>
 <script>
@@ -45,22 +52,34 @@ const BIDANG={NPS:'Niaga & Pemasaran',TEL:'Transaksi Energi',JAR:'Jaringan & Kon
 const bisaAdmin=()=>me.peran!=='petugas';
 async function bukaPin(){const p=prompt('PIN admin');if(!p)return false;const ok=cek(await db.rpc('buka_pin',{p}));if(!ok)alert('PIN salah atau terkunci 15 menit');return ok}
 const email=n=>n.trim().toLowerCase()+'@ulpnabire.local';
-let area='JAR';
+let area='JAR',dash='ALL';
+const IKON={Dashboard:'🏠',Harian:'📝',Bulanan:'📅',Analisis:'📈',Akun:'👤',Panduan:'📘'};
+const angkaGrafik={id:'angka',afterDatasetsDraw(c){const t=c.ctx;if(c.width<420||c.config.type==='line')return;t.save();t.font='10px sans-serif';t.fillStyle=getComputedStyle(document.body).color;t.textAlign='center';
+  if(c.data.datasets.length===1&&c.config.type==='bar')c.getDatasetMeta(0).data.forEach((e,i)=>{const v=c.data.datasets[0].data[i];if(v!=null)c.options.indexAxis==='y'?t.fillText(v,e.x-16,e.y+3):t.fillText(v,e.x,e.y-3)});t.restore()}};
 const milik=()=>kpi.filter(k=>me.peran!=='petugas'||k.bidang===me.bidang);
-function grafik(id,type,labels,sets,extra){charts.push(new Chart($(id),{type,data:{labels,datasets:sets},options:{maintainAspectRatio:false,...extra}}))}
+function grafik(id,type,labels,sets,extra){charts.push(new Chart($(id),{type,data:{labels,datasets:sets},plugins:[angkaGrafik],options:{maintainAspectRatio:false,...extra}}))}
 
 const views={
 Dashboard(){
-  const x=baris(bln),belum=x.filter(a=>a.k!=null&&a.k<1).sort((a,b)=>a.k-b.k),s=skor(x);
-  $('#app').innerHTML=`<section>${pilihBulan()}<div class="big">${s==null?'-':s.toFixed(2)}</div>Nilai kinerja (maks. 100), dari KPI yang sudah ada realisasinya.
-  <p>${['Baik','Hati-hati','Masalah'].map(n=>`<span class="s ${n.split('-')[0]}">${n}: ${x.filter(a=>status(a.k)===n).length}</span>`).join(' ')}</p></section>
-  <section><h3>Belum mencapai target</h3><table><tr><th>KPI<th>Bidang<th>Target<th>Realisasi<th>Status</tr>${belum.map(a=>`<tr><td>${esc(a.nama)}<td>${a.bidang}<td>${fmt(a.t)}<td>${fmt(a.r)}<td>${badge(a.k)}`).join('')||'<tr><td colspan=5>Tidak ada.'}</table></section>
-  <section><h3>Tren nilai kinerja</h3><div class="g"><canvas id="c1"></canvas></div></section>
-  <section><h3>Tren per KPI</h3><select onchange="pilih=+this.value;render()">${opsi(kpi.map(k=>[k.id,k.nama]),pilih)}</select><div class="g"><canvas id="c2"></canvas></div></section>
-  <section><h3>Nilai per bidang</h3><div class="g"><canvas id="c3"></canvas></div></section>`;
-  grafik('#c1','line',BLN,[{label:'Nilai',data:BLN.map((_,i)=>skor(baris(i+1))),borderColor:'#1976b8'}]);
-  grafik('#c2','line',BLN,[{label:'Target',data:BLN.map((_,i)=>data(pilih,i+1).target),borderColor:'#ffc400'},{label:'Realisasi',data:BLN.map((_,i)=>data(pilih,i+1).realisasi),borderColor:'#1976b8'}]);
-  const bd=Object.keys(BIDANG);grafik('#c3','bar',bd,[{label:'Nilai',data:bd.map(b=>skor(x.filter(a=>a.bidang===b))),backgroundColor:'#1976b8'}]);
+  const saring=m=>baris(m).filter(k=>dash==='ALL'||k.bidang===dash),x=saring(bln),ada=x.filter(k=>k.k!=null);
+  const S=['Baik','Hati-hati','Masalah'],W=['#0a9396','#ffc400','#d62f2f'],n=(l,v)=>l.filter(k=>status(k.k)===v).length;
+  const belum=ada.filter(k=>k.k<1).sort((p,q)=>p.k-q.k),pendek=t=>t.replace(/^\w\. /,'').replace(/ *\(.*?\)/g,'').slice(0,28);
+  const panel=(id,j,c='')=>`<section class="${c}"><h3>${j}</h3><div class="g"><canvas id="${id}"></canvas></div></section>`;
+  $('#app').innerHTML=`<div class="filter">${pilihBulan()}<label>Bidang <select onchange="dash=this.value;render()">${opsi([['ALL','Semua bidang'],...Object.entries(BIDANG)],dash)}</select></label></div>
+  <div class="kartu">${[['Nilai kinerja',skor(x)?.toFixed(2)??'-'],...S.map(v=>[v,n(x,v)])].map(([l,v])=>`<section>${l}<div class="big">${v}</div></section>`).join('')}</div>
+  <div class="grid">${panel('d1','Capaian per KPI (%)','tinggi')}${panel('d2','Status KPI per bulan','lebar')}${panel('d3','Komposisi status')}${panel('d4','Nilai per bidang')}
+  ${panel('d5','Gangguan TM per bulan','lebar')}${panel('d6','Gangguan TM kumulatif','lebar')}${panel('d7','Penjualan (GWh)')}${panel('d8','SAIDI (menit/plg)')}${panel('d9','SAIFI (kali/plg)')}${panel('d10','Tren nilai kinerja')}
+  <section class="penuh"><h3>Belum mencapai target</h3><table><tr><th>KPI<th>Target<th>Realisasi<th>Status</tr>${belum.map(k=>`<tr><td>${esc(k.nama)}<td>${fmt(k.t)}<td>${fmt(k.r)}<td>${badge(k.k)}`).join('')||'<tr><td colspan=4>Tidak ada.'}</table></section></div>`;
+  const set=(label,d,c)=>({label,data:d,borderColor:c,backgroundColor:c}),th=(id,f)=>BLN.map((_,i)=>data(id,i+1)[f]??null);
+  const tr=(el,id,type='line')=>grafik(el,type,BLN,[set('Target',th(id,'target'),'#ffc400'),set('Realisasi',th(id,'realisasi'),'#0a9396')]);
+  grafik('#d1','bar',ada.map(k=>pendek(k.nama)),[{label:'Capaian %',data:ada.map(k=>+(k.k*100).toFixed(1)),backgroundColor:ada.map(k=>W[S.indexOf(status(k.k))])}],{indexAxis:'y',scales:{y:{ticks:{autoSkip:false,font:{size:10}}}}});
+  grafik('#d2','bar',BLN,S.map((v,j)=>set(v,BLN.map((_,i)=>n(saring(i+1),v)),W[j])));
+  grafik('#d3','doughnut',S,[{data:S.map(v=>n(x,v)),backgroundColor:W}]);
+  const bd=Object.keys(BIDANG);grafik('#d4','bar',bd,[set('Nilai',bd.map(c=>{const v=skor(baris(bln).filter(k=>k.bidang===c));return v==null?null:+v.toFixed(1)}),'#0a9396')]);
+  const g=th(18,'realisasi'),gt=th(18,'target'),selisih=l=>l.map((v,i)=>v==null?null:i?(l[i-1]==null?null:+(v-l[i-1]).toFixed(2)):v);
+  grafik('#d5','line',BLN,[set('Target',selisih(gt),'#ffc400'),set('Realisasi',selisih(g),'#0a9396')]);
+  tr('#d6',18);tr('#d7',1,'bar');tr('#d8',3,'bar');tr('#d9',4,'bar');
+  grafik('#d10','line',BLN,[set('Nilai',BLN.map((_,i)=>{const v=skor(saring(i+1));return v==null?null:+v.toFixed(2)}),'#0a9396')]);
 },
 Analisis(){
   const x=baris(bln).filter(a=>a.bidang===area);
@@ -92,7 +111,7 @@ Panduan(){
 function render(){
   charts.forEach(c=>c.destroy());charts=[];
   const t=['Dashboard','Harian','Bulanan','Analisis',...(me.peran==='petugas'?[]:['Akun']),'Panduan'];
-  $('#nav').innerHTML=t.map(n=>`<button class="${n===tab?'on':''}" onclick="tab='${n}';render()">${n}</button>`).join(' ');
+  $('#nav').innerHTML=t.map(n=>`<button class="${n===tab?'on':''}" onclick="tab='${n}';render()"><i>${IKON[n]}</i> ${n}</button>`).join(' ');
   views[tab]();
 }
 async function muat(){kpi=cek(await db.from('kpi').select('*').order('id'));bul=cek(await db.from('bulanan').select('*').eq('tahun',2026));render()}
