@@ -13,8 +13,9 @@ section{background:var(--card);border:1px solid var(--line);padding:14px;margin-
 table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:6px;text-align:left}
 .s{display:inline-block;padding:0 8px;border-radius:9px;color:#fff;white-space:nowrap}.Baik{background:#137a3f}.Hati{background:#ffc400;color:#102a43}.Masalah{background:#c62828}
 .big{font-size:44px;font-weight:700}form{display:flex;gap:8px;flex-wrap:wrap}.g{height:300px;position:relative}
+#rangka{display:flex;align-items:flex-start;max-width:1350px;margin:auto}#nav{display:flex;flex-direction:column;gap:6px;padding:16px;min-width:180px}#nav:empty{display:none}#nav button{text-align:left}main{flex:1;min-width:0}@media(max-width:700px){#rangka{display:block}#nav{flex-direction:row;overflow-x:auto}}
 </style></head><body>
-<header><h1>PLN ULP Nabire Kota: Kinerja 2026</h1><div id="who"></div></header><main><nav id="nav"></nav><div id="app"></div></main>
+<header><h1>PLN ULP Nabire Kota: Kinerja 2026</h1><div id="who"></div></header><div id="rangka"><nav id="nav"></nav><main><div id="app"></div></main></div>
 <script>
 // ISI DUA BARIS INI (Supabase > Project Settings > API). Jangan pakai service_role key.
 const URL_DB='https://ngygdfrxjealgkulsbsb.supabase.co', KEY='sb_publishable_7eTPgRbMn_g5VQBXd5L6vg_w7HQDPqn';
@@ -40,8 +41,12 @@ const data=(id,m)=>bul.find(x=>x.kpi_id===id&&x.bulan===m)||{};
 const baris=m=>kpi.map(k=>{const d=data(k.id,m);return{...k,t:d.target,r:d.realisasi,k:capaian(k.arah,d.target,d.realisasi)}});
 const opsi=(a,sel)=>a.map(([v,l])=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`).join('');
 const pilihBulan=()=>`<label>Bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label>`;
-const bisaAdmin=b=>me.peran==='superadmin'||(me.peran==='admin_bidang'&&me.bidang===b);
-const milik=()=>kpi.filter(k=>me.peran==='superadmin'||k.bidang===me.bidang);
+const BIDANG={NPS:'Niaga & Pemasaran',TEL:'Transaksi Energi',JAR:'Jaringan & Konstruksi',KU:'Keuangan & Adm. Umum',REN:'Perencanaan'};
+const bisaAdmin=()=>me.peran!=='petugas';
+async function bukaPin(){const p=prompt('PIN admin');if(!p)return false;const ok=cek(await db.rpc('buka_pin',{p}));if(!ok)alert('PIN salah atau terkunci 15 menit');return ok}
+const email=n=>n.trim().toLowerCase()+'@ulpnabire.local';
+let area='JAR';
+const milik=()=>kpi.filter(k=>me.peran!=='petugas'||k.bidang===me.bidang);
 function grafik(id,type,labels,sets,extra){charts.push(new Chart($(id),{type,data:{labels,datasets:sets},options:{maintainAspectRatio:false,...extra}}))}
 
 const views={
@@ -55,10 +60,15 @@ Dashboard(){
   <section><h3>Nilai per bidang</h3><div class="g"><canvas id="c3"></canvas></div></section>`;
   grafik('#c1','line',BLN,[{label:'Nilai',data:BLN.map((_,i)=>skor(baris(i+1))),borderColor:'#1976b8'}]);
   grafik('#c2','line',BLN,[{label:'Target',data:BLN.map((_,i)=>data(pilih,i+1).target),borderColor:'#ffc400'},{label:'Realisasi',data:BLN.map((_,i)=>data(pilih,i+1).realisasi),borderColor:'#1976b8'}]);
-  const bd=['Teknik','Niaga','TEL'];grafik('#c3','bar',bd,[{label:'Nilai',data:bd.map(b=>skor(x.filter(a=>a.bidang===b))),backgroundColor:'#1976b8'}]);
+  const bd=Object.keys(BIDANG);grafik('#c3','bar',bd,[{label:'Nilai',data:bd.map(b=>skor(x.filter(a=>a.bidang===b))),backgroundColor:'#1976b8'}]);
+},
+Analisis(){
+  const x=baris(bln).filter(a=>a.bidang===area);
+  $('#app').innerHTML=`<section><select onchange="area=this.value;render()">${opsi(Object.entries(BIDANG),area)}</select> ${pilihBulan()}<p>Nilai bidang: <b>${skor(x)?.toFixed(2)??'-'}</b></p></section>${x.map(a=>`<section><b>${esc(a.nama)}</b> (${esc(a.satuan)}) ${badge(a.k)}<div class="g"><canvas id="a${a.id}"></canvas></div></section>`).join('')}`;
+  x.forEach(a=>grafik('#a'+a.id,'line',BLN,[{label:'Target',data:BLN.map((_,i)=>data(a.id,i+1).target),borderColor:'#ffc400'},{label:'Realisasi',data:BLN.map((_,i)=>data(a.id,i+1).realisasi),borderColor:'#1976b8'}]));
 },
 Bulanan(){
-  $('#app').innerHTML=`<section>${pilihBulan()} <button onclick="csv()">Unduh CSV</button><table><tr><th>KPI<th>Satuan<th>Target 2026 (Des)<th>Target bulan<th>Realisasi<th>Deviasi<th>Status<th></tr>${baris(bln).map(a=>{const e=bisaAdmin(a.bidang),inp=(p,v)=>e?`<input class="n" type="number" step="any" id="${p}${a.id}" value="${v??''}">`:fmt(v);return`<tr><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(data(a.id,12).target)}<td>${inp('t',a.t)}<td>${inp('r',a.r)}<td>${a.k==null?'-':fmt(a.r-a.t)}<td>${badge(a.k)}<td>${e?`<button onclick="simpan(${a.id})">Simpan</button>`:''}`}).join('')}</table></section>`;
+  $('#app').innerHTML=`<section>${pilihBulan()} <button onclick="csv()">Unduh CSV</button><table><tr><th>KPI<th>Satuan<th>Target 2026 (Des)<th>Target bulan<th>Realisasi<th>Deviasi<th>Status<th></tr>${baris(bln).map(a=>{const e=bisaAdmin(),inp=(p,v)=>e?`<input class="n" type="number" step="any" id="${p}${a.id}" value="${v??''}">`:fmt(v);return`<tr><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(data(a.id,12).target)}<td>${inp('t',a.t)}<td>${inp('r',a.r)}<td>${a.k==null?'-':fmt(a.r-a.t)}<td>${badge(a.k)}<td>${e?`<button onclick="simpan(${a.id})">Simpan</button>`:''}`}).join('')}</table></section>`;
 },
 async Harian(){
   const m=String(bln).padStart(2,'0'),akhir=new Date(Date.UTC(2026,bln,0)).toISOString().slice(0,10);
@@ -66,38 +76,40 @@ async Harian(){
   if(tab!=='Harian')return;
   const terbaru=id=>h.find(x=>x.kpi_id===id);
   $('#app').innerHTML=`<section><h3>Input harian</h3><p>Isi posisi kumulatif sejak awal periode, sampai tanggal tersebut.</p><form onsubmit="kirim(event)"><input type="date" name="tanggal" required value="${hariIni()}" max="${hariIni()}"><select name="kpi_id">${opsi(milik().map(k=>[k.id,k.nama]))}</select><input name="nilai" type="number" step="any" required placeholder="Realisasi"><input name="kendala" placeholder="Kendala"><input name="tindak_lanjut" placeholder="Tindak lanjut"><button>Simpan isian</button></form></section>
-  <section>${pilihBulan()}<h3>Progres terhadap target bulanan</h3><table><tr><th>KPI<th>Posisi terakhir<th>Target<th>Status<th></tr>${milik().map(k=>{const l=terbaru(k.id),t=data(k.id,bln).target;return l?`<tr><td>${esc(k.nama)}<td>${fmt(l.nilai)} (${l.tanggal})<td>${fmt(t)}<td>${badge(capaian(k.arah,t,l.nilai))}<td>${bisaAdmin(k.bidang)?`<button onclick="jadikan(${k.id},${l.nilai})">Jadikan realisasi bulanan</button>`:''}`:''}).join('')}</table></section>
+  <section>${pilihBulan()}<h3>Progres terhadap target bulanan</h3><table><tr><th>KPI<th>Posisi terakhir<th>Target<th>Status<th></tr>${milik().map(k=>{const l=terbaru(k.id),t=data(k.id,bln).target;return l?`<tr><td>${esc(k.nama)}<td>${fmt(l.nilai)} (${l.tanggal})<td>${fmt(t)}<td>${badge(capaian(k.arah,t,l.nilai))}<td>${bisaAdmin()?`<button onclick="jadikan(${k.id},${l.nilai})">Jadikan realisasi bulanan</button>`:''}`:''}).join('')}</table></section>
   <section><h3>Riwayat isian</h3><table><tr><th>Tanggal<th>KPI<th>Nilai<th>PIC<th>Kendala<th>Tindak lanjut</tr>${h.map(x=>`<tr><td>${x.tanggal}<td>${esc(kpi.find(k=>k.id===x.kpi_id)?.nama)}<td>${fmt(x.nilai)}<td>${esc(x.pengisi)}<td>${esc(x.kendala)}<td>${esc(x.tindak_lanjut)}`).join('')||'<tr><td colspan=6>Belum ada isian. Gunakan formulir di atas.'}</table></section>`;
 },
 async Akun(){
   const u=cek(await db.from('pengguna').select('*').order('nama'));if(tab!=='Akun')return;
-  const su=me.peran==='superadmin',bd=(su?['Teknik','Niaga','TEL']:[me.bidang]).map(b=>[b,b]);
-  $('#app').innerHTML=`<section><h3>Buat akun</h3><form onsubmit="buat(event)"><input name="nama" required placeholder="Nama"><input name="email" type="email" required placeholder="Email"><input name="password" type="password" minlength="8" required placeholder="Kata sandi (min. 8)"><select name="peran">${opsi(su?[['petugas','Petugas'],['admin_bidang','Admin bidang']]:[['petugas','Petugas']])}</select><select name="bidang">${opsi(bd)}</select><button>Buat akun</button></form></section>
+  const su=me.peran==='superadmin',bd=(su?Object.keys(BIDANG):[me.bidang]).map(b=>[b,BIDANG[b]]);
+  $('#app').innerHTML=`<section><h3>Buat akun</h3><form onsubmit="buat(event)"><input name="nama" required placeholder="Username"><input name="password" type="password" minlength="8" required placeholder="Kata sandi (min. 8)"><select name="peran">${opsi(su?[['petugas','Petugas'],['admin_bidang','Admin bidang']]:[['petugas','Petugas']])}</select><select name="bidang">${opsi(bd)}</select>${su?'<input name="pin_baru" inputmode="numeric" placeholder="PIN (khusus admin baru)">':''}<input name="pin" type="password" required placeholder="PIN admin Anda"><button>Buat akun</button></form></section>
   <section><table><tr><th>Nama<th>Peran<th>Bidang<th></tr>${u.map(x=>`<tr><td>${esc(x.nama)}<td>${x.peran}<td>${x.bidang??'-'}<td>${x.peran!=='superadmin'&&x.user_id!==me.user_id?`<button onclick="ubahStatus('${x.user_id}',${!x.aktif})">${x.aktif?'Nonaktifkan':'Aktifkan'}</button>`:''}`).join('')}</table></section>
   <section><h3>Buka kunci bulan</h3><form onsubmit="buka(event)"><select name="bulan">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select><select name="bidang">${opsi(bd)}</select><button>Buka kunci</button></form></section>`;
 },
 Panduan(){
-  $('#app').innerHTML=`<section><h3>Pengisian</h3><ol><li>Petugas mengisi tab Harian: tanggal, KPI, posisi kumulatif, kendala, tindak lanjut. Nama PIC tercatat otomatis.<li>Isian bulan berjalan dan bulan lalu (s.d. tanggal 5) terbuka. Di luar itu, minta admin membuka kunci.<li>Admin memeriksa lalu menekan "Jadikan realisasi bulanan", atau mengisi tab Bulanan.</ol><h3>Evaluasi</h3><p>Capaian KPI maksimal = realisasi / target. KPI minimal = 2 − realisasi / target. LBKB bernilai 110% pada rentang 95–100. Baik ≥ 100%, Hati-hati ≥ 95%, Masalah di bawahnya. Nilai tiap KPI = capaian (dibatasi 0–100%) × bobot. Pengurang kepatuhan dan maturity level belum dihitung.</p></section>`;
+  $('#app').innerHTML=`<section><h3>Pengisian</h3><ol><li>Petugas mengisi tab Harian: tanggal, KPI, posisi kumulatif, kendala, tindak lanjut. Nama PIC tercatat otomatis.<li>Isian bulan berjalan dan bulan lalu (s.d. tanggal 5) terbuka. Di luar itu, minta admin membuka kunci.<li>Koreksi oleh admin memerlukan PIN (berlaku 5 menit). Admin memeriksa lalu menekan "Jadikan realisasi bulanan", atau mengisi tab Bulanan.</ol><h3>Evaluasi</h3><p>Capaian KPI maksimal = realisasi / target. KPI minimal = 2 − realisasi / target. LBKB bernilai 110% pada rentang 95–100. Baik ≥ 100%, Hati-hati ≥ 95%, Masalah di bawahnya. Nilai tiap KPI = capaian (dibatasi 0–100%) × bobot. Pengurang kepatuhan dan maturity level belum dihitung.</p></section>`;
 }};
 function render(){
   charts.forEach(c=>c.destroy());charts=[];
-  const t=['Dashboard','Bulanan','Harian',...(me.peran==='petugas'?[]:['Akun']),'Panduan'];
+  const t=['Dashboard','Harian','Bulanan','Analisis',...(me.peran==='petugas'?[]:['Akun']),'Panduan'];
   $('#nav').innerHTML=t.map(n=>`<button class="${n===tab?'on':''}" onclick="tab='${n}';render()">${n}</button>`).join(' ');
   views[tab]();
 }
 async function muat(){kpi=cek(await db.from('kpi').select('*').order('id'));bul=cek(await db.from('bulanan').select('*').eq('tahun',2026));render()}
 async function upsert(t,row,on){cek(await db.from(t).upsert(row,{onConflict:on}))}
 const angka=v=>v===''?null:+v;
-async function simpan(id){await upsert('bulanan',{kpi_id:id,tahun:2026,bulan:bln,target:angka($('#t'+id).value),realisasi:angka($('#r'+id).value)},'kpi_id,tahun,bulan');await muat()}
-async function jadikan(id,v){if(!confirm('Timpa realisasi bulan ini dengan '+v+'?'))return;await upsert('bulanan',{kpi_id:id,tahun:2026,bulan:bln,realisasi:v},'kpi_id,tahun,bulan');await muat()}
-async function kirim(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target));await upsert('harian',o,'tanggal,kpi_id');bln=+o.tanggal.slice(5,7);render()}
+async function simpan(id){if(!await bukaPin())return;await upsert('bulanan',{kpi_id:id,tahun:2026,bulan:bln,target:angka($('#t'+id).value),realisasi:angka($('#r'+id).value)},'kpi_id,tahun,bulan');await muat()}
+async function jadikan(id,v){if(!confirm('Timpa realisasi bulan ini dengan '+v+'?'))return;if(!await bukaPin())return;await upsert('bulanan',{kpi_id:id,tahun:2026,bulan:bln,realisasi:v},'kpi_id,tahun,bulan');await muat()}
+async function kirim(e){e.preventDefault();const o=Object.fromEntries(new FormData(e.target));const ada=cek(await db.from('harian').select('id').eq('tanggal',o.tanggal).eq('kpi_id',o.kpi_id));
+  if(ada.length&&(!confirm('Isian tanggal ini sudah ada. Koreksi?')||(bisaAdmin()&&!await bukaPin())))return;
+  await upsert('harian',o,'tanggal,kpi_id');bln=+o.tanggal.slice(5,7);render()}
 async function akun(body){const{data,error}=await db.functions.invoke('kelola-akun',{body});alert(error?(await error.context?.json?.().catch(()=>null))?.pesan||error.message:data.pesan);render()}
 function buat(e){e.preventDefault();akun({aksi:'buat',...Object.fromEntries(new FormData(e.target))})}
-function ubahStatus(user_id,aktif){akun({aksi:'status',user_id,aktif})}
+function ubahStatus(user_id,aktif){const pin=prompt('PIN admin');if(pin)akun({aksi:'status',user_id,aktif,pin})}
 async function buka(e){e.preventDefault();cek(await db.from('buka_kunci').insert({tahun:2026,...Object.fromEntries(new FormData(e.target))}));alert('Kunci dibuka')}
 function csv(){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['KPI','Target','Realisasi','Capaian %'],...baris(bln).map(x=>[x.nama,x.t,x.r,x.k==null?'':(x.k*100).toFixed(2)])].map(r=>r.map(q).join(';')).join('\n')]));a.download=`kinerja-${BLN[bln-1]}-2026.csv`;a.click()}
-function login(pesan=''){$('#nav').innerHTML=$('#who').innerHTML='';$('#app').innerHTML=`<section><h3>Masuk</h3><p>${esc(pesan)}</p><form onsubmit="masuk(event)"><input name="email" type="email" required placeholder="Email"><input name="password" type="password" required placeholder="Kata sandi"><button>Masuk</button></form></section>`}
-async function masuk(e){e.preventDefault();const{error}=await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));if(error)return login(error.message);mulai()}
+function login(pesan=''){$('#nav').innerHTML=$('#who').innerHTML='';$('#app').innerHTML=`<section><h3>Masuk</h3><p>${esc(pesan)}</p><form onsubmit="masuk(event)"><input name="username" required placeholder="Username"><input name="password" type="password" required placeholder="Kata sandi"><button>Masuk</button></form></section>`}
+async function masuk(e){e.preventDefault();const{error}=await db.auth.signInWithPassword({email:email(e.target.username.value),password:e.target.password.value});if(error)return login(error.message);mulai()}
 async function mulai(){
   const{data:{session}}=await db.auth.getSession();if(!session)return login();
   me=cek(await db.from('pengguna').select('*').eq('user_id',session.user.id).maybeSingle());
