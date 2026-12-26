@@ -66,6 +66,7 @@ const data=(id,m)=>bul.find(x=>x.kpi_id===id&&x.bulan===m)||{};
 const baris=m=>kpi.map(k=>{const d=data(k.id,m);return{...k,t:d.target,r:d.realisasi,k:capaian(k.arah,d.target,d.realisasi)}});
 const opsi=(a,sel)=>a.map(([v,l])=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`).join('');
 const pilihBulan=()=>`<label>Bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label>`;
+const tampil=n=>String(n??'').replace(/_+/g,' ');
 const BIDANG={NPS:'Niaga & Pemasaran',TEL:'Transaksi Energi',JAR:'Jaringan & Konstruksi',KU:'Keuangan & Adm. Umum',REN:'Perencanaan'};
 const bisaAdmin=()=>me.peran!=='petugas';
 async function bukaPin(){const p=prompt('PIN admin');if(!p)return false;const ok=cek(await db.rpc('buka_pin',{p}));if(!ok)alert('PIN salah atau terkunci 15 menit');return ok}
@@ -128,13 +129,13 @@ async Harian(){
   const terbaru=id=>h.find(x=>x.kpi_id===id);
   $('#app').innerHTML=`<section><h3>Input harian</h3><p>Isi posisi kumulatif sejak awal periode, sampai tanggal tersebut.</p><form onsubmit="kirim(event)"><input type="date" name="tanggal" required value="${hariIni()}" max="${hariIni()}"><select name="kpi_id">${opsi(milik().map(k=>[k.id,k.nama]))}</select><input name="nilai" type="number" step="any" required placeholder="Realisasi"><input name="kendala" placeholder="Kendala"><input name="tindak_lanjut" placeholder="Tindak lanjut"><button>Simpan isian</button></form></section>
   <section>${pilihBulan()}<h3>Progres terhadap target bulanan</h3><table><tr><th>KPI<th>Posisi terakhir<th>Target<th>Status<th></tr>${milik().map(k=>{const l=terbaru(k.id),t=data(k.id,bln).target;return l?`<tr><td>${esc(k.nama)}<td>${fmt(l.nilai)} (${l.tanggal})<td>${fmt(t)}<td>${badge(capaian(k.arah,t,l.nilai))}<td>${bisaAdmin()?`<button onclick="jadikan(${k.id},${l.nilai})">Jadikan realisasi bulanan</button>`:''}`:''}).join('')}</table></section>
-  <section><h3>Riwayat isian</h3><table><tr><th>Tanggal<th>KPI<th>Nilai<th>PIC<th>Kendala<th>Tindak lanjut</tr>${h.map(x=>`<tr><td>${x.tanggal}<td>${esc(kpi.find(k=>k.id===x.kpi_id)?.nama)}<td>${fmt(x.nilai)}<td>${esc(x.pengisi)}<td>${esc(x.kendala)}<td>${esc(x.tindak_lanjut)}`).join('')||'<tr><td colspan=6>Belum ada isian. Gunakan formulir di atas.'}</table></section>`;
+  <section><h3>Riwayat isian</h3><table><tr><th>Tanggal<th>KPI<th>Nilai<th>PIC<th>Kendala<th>Tindak lanjut</tr>${h.map(x=>`<tr><td>${x.tanggal}<td>${esc(kpi.find(k=>k.id===x.kpi_id)?.nama)}<td>${fmt(x.nilai)}<td>${esc(tampil(x.pengisi))}<td>${esc(x.kendala)}<td>${esc(x.tindak_lanjut)}`).join('')||'<tr><td colspan=6>Belum ada isian. Gunakan formulir di atas.'}</table></section>`;
 },
 async Akun(){
   const u=cek(await db.from('pengguna').select('*').order('nama'));if(tab!=='Akun')return;
   const su=me.peran==='superadmin',bd=(su?Object.keys(BIDANG):[me.bidang]).map(b=>[b,BIDANG[b]]);
   $('#app').innerHTML=`<section><h3>Buat akun</h3><form onsubmit="buat(event)"><input name="nama" required placeholder="Username"><input name="password" type="password" minlength="8" required placeholder="Kata sandi (min. 8)"><select name="peran">${opsi(su?[['petugas','Petugas'],['admin_bidang','Admin bidang']]:[['petugas','Petugas']])}</select><select name="bidang">${opsi(bd)}</select>${su?'<input name="pin_baru" inputmode="numeric" placeholder="PIN (khusus admin baru)">':''}<input name="pin" type="password" required placeholder="PIN admin Anda"><button>Buat akun</button></form></section>
-  <section><table><tr><th>Nama<th>Peran<th>Bidang<th></tr>${u.map(x=>`<tr><td>${esc(x.nama)}<td>${x.peran}<td>${x.bidang??'-'}<td>${x.peran!=='superadmin'&&x.user_id!==me.user_id?`<button onclick="ubahStatus('${x.user_id}',${!x.aktif})">${x.aktif?'Nonaktifkan':'Aktifkan'}</button>`:''}`).join('')}</table></section>
+  <section><table><tr><th>Nama<th>Peran<th>Bidang<th></tr>${u.map(x=>`<tr><td>${esc(tampil(x.nama))}<td>${x.peran}<td>${x.bidang??'-'}<td>${x.peran!=='superadmin'&&x.user_id!==me.user_id?`<button onclick="ubahStatus('${x.user_id}',${!x.aktif})">${x.aktif?'Nonaktifkan':'Aktifkan'}</button>`:''}`).join('')}</table></section>
   <section><h3>Buka kunci bulan</h3><form onsubmit="buka(event)"><select name="bulan">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select><select name="bidang">${opsi(bd)}</select><button>Buka kunci</button></form></section>`;
 },
 Panduan(){
@@ -199,7 +200,7 @@ async function mulai(){
   const{data:{session}}=await db.auth.getSession();if(!session)return login();
   me=cek(await db.from('pengguna').select('*').eq('user_id',session.user.id).maybeSingle());
   if(!me?.aktif){await db.auth.signOut();return login('Akun belum terdaftar atau nonaktif.')}
-  document.body.className='';$('#who').innerHTML=`<b>${esc(me.nama)}</b> <small>${{superadmin:'Semua hak akses',admin_bidang:'Admin bidang',petugas:'Petugas'}[me.peran]}</small> <button onclick="db.auth.signOut().then(()=>login())">Keluar</button>`;muat();
+  document.body.className='';$('#who').innerHTML=`<b>${esc(tampil(me.nama))}</b> <small>${{superadmin:'Semua hak akses',admin_bidang:'Admin bidang',petugas:'Petugas'}[me.peran]}</small> <button onclick="db.auth.signOut().then(()=>login())">Keluar</button>`;muat();
 }
 db=supabase.createClient(URL_DB,KEY);mulai();
 </script></body></html>
