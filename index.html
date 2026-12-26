@@ -199,8 +199,8 @@ async function masuk(e){e.preventDefault();const f=e.target,b=f.querySelector('b
 async function mulai(){
   const{data:{session}}=await db.auth.getSession();if(!session)return login();
   me=cek(await db.from('pengguna').select('*').eq('user_id',session.user.id).maybeSingle());
-  if(!me?.aktif){await db.auth.signOut();return login('Akun belum terdaftar atau nonaktif.')}
-  document.body.className='';$('#who').innerHTML=`<b>${esc(tampil(me.nama))}</b> <small>${{superadmin:'Semua hak akses',admin_bidang:'Admin bidang',petugas:'Petugas'}[me.peran]}</small> <button onclick="db.auth.signOut().then(()=>login())">Keluar</button>`;muat();
+  if(!me?.aktif){await db.auth.signOut({scope:'local'});return login('Akun belum terdaftar atau nonaktif.')}
+  document.body.className='';$('#who').innerHTML=`<b>${esc(tampil(me.nama))}</b> <small>${{superadmin:'Semua hak akses',admin_bidang:'Admin bidang',petugas:'Petugas'}[me.peran]}</small> <button onclick="db.auth.signOut({scope:'local'}).then(()=>login())">Keluar</button>`;muat();
 }
 db=supabase.createClient(URL_DB,KEY);mulai();
 </script></body></html>
