@@ -67,7 +67,7 @@ const baris=m=>kpi.map(k=>{const d=data(k.id,m);return{...k,t:d.target,r:d.reali
 const opsi=(a,sel)=>a.map(([v,l])=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`).join('');
 const pilihBulan=()=>`<label>Bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label>`;
 const tampil=n=>String(n??'').replace(/_+/g,' ');
-const label=n=>n==='Input'?'Input Bulanan':n;
+const label=n=>({Input:'Input Bulanan',Bulanan:'Rekap Kinerja'})[n]||n;
 const BIDANG={NPS:'Niaga & Pemasaran',TEL:'Transaksi Energi',JAR:'Jaringan & Konstruksi',KU:'Keuangan & Adm. Umum',REN:'Perencanaan'};
 const bisaAdmin=()=>me.peran!=='petugas';
 async function bukaPin(){const p=prompt('PIN admin');if(!p)return false;const ok=cek(await db.rpc('buka_pin',{p}));if(!ok)alert('PIN salah atau terkunci 15 menit');return ok}
@@ -127,7 +127,7 @@ async Input(){
   const h=await isianBulan();if(tab!=='Input')return;
   const sel=id=>h.find(x=>x.kpi_id===id)||{},adm=bisaAdmin();
   $('#app').innerHTML=`<section class="filter">${pilihBulan()}<span style="flex:1">Isi realisasi kumulatif s.d. akhir bulan, lalu simpan sekaligus. Baris kosong dilewati.</span><button class="utama" onclick="simpanSebulan(this)">Simpan 1 bulan</button></section>
-  <section><table id="isi"><tr><th>KPI<th>Satuan<th>Target<th>Realisasi<th>Kendala<th>Tindak lanjut<th>${adm?'Resmi':'Status'}</tr>${milik().map(k=>{const x=sel(k.id),d=data(k.id,bln);return`<tr data-id="${k.id}"><td>${esc(k.nama)}<td>${esc(k.satuan)}<td>${fmt(d.target)}<td><input class="n" type="number" step="any" value="${x.nilai??d.realisasi??''}"><td><input value="${esc(x.kendala)}"><td><input value="${esc(x.tindak_lanjut)}"><td>${adm?fmt(d.realisasi):badge(capaian(k.arah,d.target,x.nilai))}`}).join('')}</table></section>`;
+  <section><table id="isi"><tr><th>KPI<th>Satuan<th>Target<th>Realisasi<th>Kendala<th>Tindak lanjut<th>${adm?'Resmi':'Status'}</tr>${milik().map(k=>{const x=sel(k.id),d=data(k.id,bln);return`<tr data-id="${k.id}"><td>${esc(k.nama)}<td>${esc(k.satuan)}<td>${adm?`<input class="n" type="number" step="any" value="${d.target??''}">`:fmt(d.target)}<td><input class="n" type="number" step="any" value="${x.nilai??d.realisasi??''}"><td><input value="${esc(x.kendala)}"><td><input value="${esc(x.tindak_lanjut)}"><td>${adm?fmt(d.realisasi):badge(capaian(k.arah,d.target,x.nilai))}`}).join('')}</table></section>`;
 },
 async Panel(){
   if(!bisaAdmin()){tab='Dashboard';return render()}
@@ -176,9 +176,11 @@ async function koreksiKpi(el,id){const[nama,satuan]=nilaiBaris(el);if(!nama)retu
 async function simpanSebulan(tombol){
   const lama=await isianBulan(),rows=[],resmi=[];let koreksi=false;
   for(const tr of document.querySelectorAll('#isi tr[data-id]')){
-    const id=+tr.dataset.id,[n,kendala,tindak_lanjut]=nilaiBaris(tr.firstElementChild);if(n==='')continue;
+    const id=+tr.dataset.id,v=nilaiBaris(tr.firstElementChild),t=bisaAdmin()?v.shift():null,[n,kendala,tindak_lanjut]=v,d=data(id,bln);
+    const target=bisaAdmin()?angka(t):d.target??null,realisasi=n===''?d.realisasi??null:+n;
+    if(target!==(d.target??null)||realisasi!==(d.realisasi??null))resmi.push({kpi_id:id,tahun:2026,bulan:bln,target,realisasi});
+    if(n==='')continue;
     const x=lama.find(y=>y.kpi_id===id);
-    if(+n!==data(id,bln).realisasi)resmi.push({kpi_id:id,tahun:2026,bulan:bln,realisasi:+n});
     if(x&&+x.nilai===+n&&(x.kendala??'')===kendala&&(x.tindak_lanjut??'')===tindak_lanjut)continue;
     if(!x&&+n===data(id,bln).realisasi&&!kendala&&!tindak_lanjut)continue;
     if(x)koreksi=true;
@@ -186,7 +188,7 @@ async function simpanSebulan(tombol){
   }
   const adm=bisaAdmin();
   if(!rows.length&&!(adm&&resmi.length))return alert('Tidak ada perubahan.');
-  if(!confirm(`Simpan data ${BLN[bln-1]} 2026?`+(adm&&resmi.length?` ${resmi.length} nilai resmi akan diubah.`:'')))return;
+  if(!confirm(`Simpan data ${BLN[bln-1]} 2026?`+(adm&&resmi.length?` ${resmi.length} baris data resmi akan diubah.`:'')))return;
   if(adm&&(koreksi||resmi.length)&&!await bukaPin())return;
   tombol.disabled=true;
   try{
