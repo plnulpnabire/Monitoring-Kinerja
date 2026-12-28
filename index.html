@@ -145,16 +145,16 @@ Analisis(){
 Bulanan(){
   $('#app').innerHTML=`<section class="filter">${pilihBulan()}<button class="utama" onclick="excel()">Unduh Excel</button></section><section><table><tr><th>KPI<th>Satuan<th>Target ${tahun} (Des)<th>Target bulan<th>Realisasi<th>Deviasi<th>Status<th></tr>${baris(bln).map(a=>{const e=bisaAdmin(),inp=(p,v)=>e?`<input class="n" type="number" step="any" id="${p}${a.id}" value="${v??''}">`:fmt(v);return`<tr><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(data(a.id,12).target)}<td>${inp('t',a.t)}<td>${inp('r',a.r)}<td>${a.k==null?'-':fmt(a.r-a.t)}<td>${badge(a.k)}<td>${e?`<button onclick="simpan(${a.id})">Simpan</button>`:''}`}).join('')}</table></section>`;
 },
-async Input(){
-  const h=await isianBulan();if(tab!=='Input')return;
+async Input(no){
+  const h=await isianBulan();if(no!==urut)return;
   const sel=id=>h.find(x=>x.kpi_id===id)||{},adm=bisaAdmin();
   $('#app').innerHTML=`<section class="filter">${pilihBulan()}<span style="flex:1">Isi realisasi kumulatif s.d. akhir bulan, lalu simpan sekaligus. Baris kosong dilewati.</span><button class="utama" onclick="simpanSebulan(this)">Simpan 1 bulan</button></section>
   <section><table id="isi"><tr><th>KPI<th>Satuan<th>Target<th>Realisasi<th>Kendala<th>Tindak lanjut<th>${adm?'Resmi':'Status'}</tr>${milik().map(k=>{const x=sel(k.id),d=data(k.id,bln);return`<tr data-id="${k.id}"><td>${esc(k.nama)}<td>${esc(k.satuan)}<td>${adm?`<input class="n" type="number" step="any" value="${d.target??''}">`:fmt(d.target)}<td><input class="n" type="number" step="any" value="${x.nilai??d.realisasi??''}"><td><input value="${esc(x.kendala)}"><td><input value="${esc(x.tindak_lanjut)}"><td>${adm?fmt(d.realisasi):badge(capaian(k.arah,d.target,x.nilai))}`}).join('')}</table></section>`;
 },
-async Panel(){
+async Panel(no){
   if(!bisaAdmin()){tab='Dashboard';return render()}
   if(Date.now()>pinSampai){$('#app').innerHTML=`<section><h3>Panel Admin terkunci</h3><p>Masukkan PIN untuk memperbaiki salah ketik. Panel terbuka 5 menit.</p><button class="utama" onclick="bukaPanel()">Masukkan PIN</button></section>`;return}
-  const h=await isianBulan();if(tab!=='Panel')return;
+  const h=await isianBulan();if(no!==urut)return;
   const su=me.peran==='superadmin',list=kpi.filter(k=>su||k.bidang===me.bidang),ids=list.map(k=>k.id);
   const inp=(v,t='number')=>`<input ${t==='number'?'class="n" type="number" step="any"':''} value="${esc(v)}">`;
   $('#app').innerHTML=`<section class="filter">${pilihBulan()}<span style="flex:1">Perbaiki isian, lalu tekan Simpan pada barisnya.</span><button onclick="pinSampai=0;render()">Kunci panel</button></section>
@@ -162,8 +162,8 @@ async Panel(){
   <section><h3>Isian petugas</h3><table><tr><th>Tanggal<th>KPI<th>Nilai<th>Kendala<th>Tindak lanjut<th>PIC<th></tr>${h.filter(x=>ids.includes(x.kpi_id)).map(x=>`<tr><td>${x.tanggal}<td>${esc(kpi.find(k=>k.id===x.kpi_id)?.nama)}<td>${inp(x.nilai)}<td>${inp(x.kendala,'text')}<td>${inp(x.tindak_lanjut,'text')}<td>${esc(tampil(x.pengisi))}<td><button onclick="koreksiIsian(this,${x.id})">Simpan</button> <button onclick="hapusIsian(${x.id})">Hapus</button>`).join('')||'<tr><td colspan=7>Belum ada isian.'}</table></section>
   ${su?`<section><h3>Nama KPI dan satuan</h3><table>${kpi.map(k=>`<tr><td>${inp(k.nama,'text')}<td>${inp(k.satuan,'text')}<td><button onclick="koreksiKpi(this,${k.id})">Simpan</button>`).join('')}</table></section>`:''}`;
 },
-async Akun(){
-  const u=cek(await db.from('pengguna').select('*').order('nama'));if(tab!=='Akun')return;
+async Akun(no){
+  const u=cek(await db.from('pengguna').select('*').order('nama'));if(no!==urut)return;
   const su=me.peran==='superadmin',bd=(su?Object.keys(BIDANG):[me.bidang]).map(b=>[b,BIDANG[b]]);
   $('#app').innerHTML=`<section><h3>Buat akun</h3><form onsubmit="buat(event)"><input name="nama" required placeholder="Username"><input name="password" type="password" minlength="8" required placeholder="Kata sandi (min. 8)"><select name="peran">${opsi(su?[['petugas','Petugas'],['admin_bidang','Admin bidang']]:[['petugas','Petugas']])}</select><select name="bidang">${opsi(bd)}</select>${su?'<input name="pin_baru" inputmode="numeric" placeholder="PIN (khusus admin baru)">':''}<input name="pin" type="password" required placeholder="PIN admin Anda"><button>Buat akun</button></form></section>
   <section><table><tr><th>Nama<th>Peran<th>Bidang<th></tr>${u.map(x=>`<tr><td>${esc(tampil(x.nama))}<td>${x.peran}<td>${x.bidang??'-'}<td>${x.peran!=='superadmin'&&x.user_id!==me.user_id?`<button onclick="ubahStatus('${x.user_id}',${!x.aktif})">${x.aktif?'Nonaktifkan':'Aktifkan'}</button>`:''}`).join('')}</table></section>
@@ -172,13 +172,17 @@ async Akun(){
 Panduan(){
   $('#app').innerHTML=`<section><h3>Pengisian</h3><ol><li>Buka tab Input Bulanan, pilih bulan, isi semua realisasi beserta kendala dan tindak lanjut, lalu tekan "Simpan 1 bulan".<li>Isian petugas diperiksa admin. Admin membuka tab Input Bulanan pada bulan itu lalu menyimpan untuk menjadikannya data resmi.<li>Salah ketik diperbaiki admin di Panel Admin dengan PIN.<li>Admin dapat mengklik grafik atau kartu status untuk membuka datanya.</ol><h3>Evaluasi</h3><p>Capaian KPI maksimal = realisasi / target. KPI minimal = 2 − realisasi / target. LBKB bernilai 110% pada rentang 95–100. Baik ≥ 100%, Hati-hati ≥ 95%, Masalah di bawahnya. Nilai tiap KPI = capaian (dibatasi 0–100%) × bobot. Pengurang kepatuhan dan maturity level belum dihitung.</p></section>`;
 }};
+let urut=0;
 function render(){
+  const no=++urut;
   charts.forEach(c=>c.destroy());charts=[];
   const gaya=getComputedStyle(document.documentElement);Chart.defaults.color=gaya.getPropertyValue('--mute');Chart.defaults.borderColor=gaya.getPropertyValue('--line');Chart.defaults.font.size=11;
   const t=['Dashboard','Banding','Input','Bulanan','Analisis',...(me.peran==='petugas'?[]:['Data','Panel','Akun']),'Panduan'];
   $('#nav').innerHTML=t.map(n=>`<button class="${n===tab?'on':''}" onclick="tab='${n}';render()"><svg viewBox="0 0 24 24"><path d="${IKON[n]}"/></svg>${label(n)}</button>`).join('');
   $('#judul').textContent=tab==='Dashboard'?'Kinerja '+tahun:label(tab);
-  views[tab]();
+  if(['Input','Panel','Akun'].includes(tab))$('#app').innerHTML='<section role="status">Memuat…</section>';
+  const gagal=e=>{console.error(e);if(no===urut)$('#app').innerHTML=`<section><h3>Halaman gagal dimuat</h3><p>${esc(e.message)}</p><button class="utama" onclick="render()">Coba lagi</button></section>`};
+  try{return views[tab](no)?.catch(gagal)}catch(e){gagal(e)}
 }
 async function muat(){kpi=cek(await db.from('kpi').select('*').order('id'));bul=[];for(let i=0;;i+=1000){const p=cek(await db.from('bulanan').select('*').order('tahun').order('bulan').order('kpi_id').range(i,i+999));bul.push(...p);if(p.length<1000)break}render()}
 async function upsert(t,row,on){cek(await db.from(t).upsert(row,{onConflict:on}))}
@@ -237,6 +241,8 @@ async function excel(){
   TPL.w.forEach((l,i)=>{km.getColumn(i+1).width=l;km.getColumn(i+1).hidden=TPL.hid.includes(i+1)});
   for(const[r,c,v,s]of TPL.c){const x=km.getCell(r,c);x.style=structuredClone(TPL.s[s]);if(v!==null)x.value=structuredClone(v)}
   for(const[r,h]of Object.entries(TPL.h))km.getRow(+r).height=h;
+  // baris judul dibuat cukup tinggi agar huruf tidak terpotong
+  for(let r=1;r<=6;r++){const u=TPL.c.filter(c=>c[0]===r&&c[2]!==null).map(c=>TPL.s[c[3]].font.size||11);if(u.length)km.getRow(r).height=Math.max(TPL.h[r]||15,Math.ceil(Math.max(...u)*1.7))}
   TPL.m.forEach(m=>km.mergeCells(m));
   TPL.c.forEach(([r,c,,s])=>km.getCell(r,c).style=structuredClone(TPL.s[s]));
   km.addImage(wb.addImage({base64:LOGO,extension:'png'}),{tl:{col:16,row:0},ext:{width:51,height:70}});
@@ -254,7 +260,7 @@ async function excel(){
     kpi.forEach((k,i)=>rapi(w.addRow([i+1,k.nama,k.satuan,...BLN.map((_,m)=>{const v=data(k.id,m+1)[f];return v==null?null:+v})])))}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`Kinerja-ULP-Nabire-Kota-${BLN[bln-1]}-${tahun}.xlsx`;a.click();
 }
-function login(pesan=''){document.body.className='masuk';$('#nav').innerHTML=$('#who').innerHTML='';
+function login(pesan=''){urut++;charts.forEach(c=>c.destroy());charts=[];tab='Dashboard';pinSampai=0;document.body.className='masuk';$('#nav').innerHTML=$('#who').innerHTML='';
   $('#app').innerHTML=`<div class="login"><div class="hero"><div class="merek"><span class="petir">⚡</span><div>PLN<small>ULP Nabire Kota</small></div></div><div><h2>Dashboard Kinerja</h2><p>Pantau target dan realisasi KPI, isi progres harian, dan tindak lanjuti kendala di satu tempat.</p></div><small>Khusus pegawai dan petugas yang terdaftar.</small></div>
   <form onsubmit="masuk(event)"><h2>Masuk</h2><p class="salah" role="alert">${esc(pesan)}</p><label>Username<input name="username" required autofocus autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><label class="cek"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Tampilkan kata sandi</label><button>Masuk</button><small>Lupa kata sandi? Hubungi admin bidang.</small></form></div>`}
 async function masuk(e){e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;b.textContent='Memeriksa…';
