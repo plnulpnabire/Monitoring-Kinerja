@@ -60,21 +60,22 @@ const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const fmt=v=>v==null?'-':(+v).toLocaleString('id-ID',{maximumFractionDigits:3});
 const hariIni=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jayapura'});
 const badge=k=>k==null?'-':`<span class="s ${status(k).split('-')[0]}">${status(k)} ${(k*100).toFixed(1)}%</span>`;
-let db,me,kpi=[],bul=[],tab='Dashboard',bln=+hariIni().slice(5,7)-1||12,charts=[],area='JAR',dash='ALL',lihat='r';
+const TAHUN=[2026,2027];
+let tahun=Math.min(Math.max(+hariIni().slice(0,4)-(hariIni().slice(5,7)==='01'),2026),2027),db,me,kpi=[],bul=[],tab='Dashboard',bln=+hariIni().slice(5,7)-1||12,charts=[],area='JAR',dash='ALL',lihat='r';
 const cek=({data,error})=>{if(error){alert(error.message);throw error}return data};
-const data=(id,m)=>bul.find(x=>x.kpi_id===id&&x.bulan===m)||{};
-const baris=m=>kpi.map(k=>{const d=data(k.id,m);return{...k,t:d.target,r:d.realisasi,k:capaian(k.arah,d.target,d.realisasi)}});
+const data=(id,m,y=tahun)=>bul.find(x=>x.kpi_id===id&&x.bulan===m&&+x.tahun===y)||{};
+const baris=(m,y=tahun)=>kpi.map(k=>{const d=data(k.id,m,y);return{...k,t:d.target,r:d.realisasi,k:capaian(k.arah,d.target,d.realisasi)}});
 const opsi=(a,sel)=>a.map(([v,l])=>`<option value="${v}" ${v==sel?'selected':''}>${esc(l)}</option>`).join('');
-const pilihBulan=()=>`<label>Bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label>`;
+const pilihBulan=()=>`<label>Tahun <select onchange="tahun=+this.value;render()">${opsi(TAHUN.map(y=>[y,y]),tahun)}</select></label> <label>Bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label>`;
 const tampil=n=>String(n??'').replace(/_+/g,' ');
-const label=n=>({Input:'Input Bulanan',Bulanan:'Rekap Kinerja'})[n]||n;
+const label=n=>({Banding:'Perbandingan Tahunan',Input:'Input Bulanan',Bulanan:'Rekap Kinerja'})[n]||n;
 const BIDANG={NPS:'Niaga & Pemasaran',TEL:'Transaksi Energi',JAR:'Jaringan & Konstruksi',KU:'Keuangan & Adm. Umum',REN:'Perencanaan'};
 const bisaAdmin=()=>me.peran!=='petugas';
 async function bukaPin(){const p=prompt('PIN admin');if(!p)return false;const ok=cek(await db.rpc('buka_pin',{p}));if(!ok)alert('PIN salah atau terkunci 15 menit');return ok}
 const email=n=>n.trim().toLowerCase().replace(/[^a-z0-9._-]/g,'.')+'@ulpnabire.local';
-let fokus={};
+let fokus={},kpiBanding=0;
 function lihatData(f){if(!bisaAdmin())return;fokus=f;if(f.bulan)bln=f.bulan;tab='Data';render()}
-const IKON={Data:'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',Dashboard:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',Panel:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',Input:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',Bulanan:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',Analisis:'M4 4v16h16M8 15l3-4 3 2 5-6',Akun:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c2-6 14-6 16 0',Panduan:'M5 4h14v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6'};
+const IKON={Banding:'M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4',Data:'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14',Dashboard:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',Panel:'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',Input:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',Bulanan:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',Analisis:'M4 4v16h16M8 15l3-4 3 2 5-6',Akun:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c2-6 14-6 16 0',Panduan:'M5 4h14v16H7a2 2 0 0 1-2-2zM9 8h6M9 12h6'};
 const angkaGrafik={id:'angka',afterDatasetsDraw(c){const t=c.ctx;if(c.width<260||c.data.datasets.length>1||c.config.type!=='bar')return;t.save();t.font='10px sans-serif';t.textAlign='center';const h=c.options.indexAxis==='y';t.fillStyle=h?'#fff':Chart.defaults.color;
   c.getDatasetMeta(0).data.forEach((e,i)=>{const v=c.data.datasets[0].data[i];if(v!=null)h?t.fillText(v,e.x-16,e.y+3):t.fillText(v,e.x,e.y-3)});t.restore()}};
 const milik=()=>kpi.filter(k=>me.peran!=='petugas'||k.bidang===me.bidang);
@@ -115,13 +116,26 @@ Data(){
   $('#app').innerHTML=`<section class="filter">${pilihBulan()}<label>KPI <select onchange="fokus={kpi:+this.value||null};render()">${opsi([['','Semua KPI'],...kpi.map(k=>[k.id,k.nama])],f.kpi||'')}</select></label><label>Bidang <select onchange="fokus={bidang:this.value};render()">${opsi([['ALL','Semua bidang'],...Object.entries(BIDANG)],f.bidang||'ALL')}</select></label><label>Status <select onchange="fokus.status=this.value;render()">${opsi([['','Semua'],['Baik','Baik'],['Hati-hati','Hati-hati'],['Masalah','Masalah']],f.status||'')}</select></label><button onclick="fokus={};render()">Tampilkan semua</button><button class="utama" onclick="excel()">Unduh Excel</button></section>
   <section class="data"><table><tr><th>KPI<th>Baris${BLN.map((b,i)=>`<th${sel(i)}>${b}`).join('')}</tr>${list.map(isi).join('')||'<tr><td colspan=14>Tidak ada data untuk pilihan ini.'}</table></section>`;
 },
+Banding(){
+  const [A,B]=TAHUN,S=(y,m)=>baris(m,y).filter(k=>dash==='ALL'||k.bidang===dash);
+  const pasang=m=>{const a=S(A,m),b=S(B,m);return a.map((x,i)=>[x,b[i]])};
+  const sama=m=>pasang(m).filter(([a,b])=>a.k!=null&&b.k!=null),nilai=(m,j)=>{const v=skor(sama(m).map(p=>p[j]));return v==null?null:+v.toFixed(2)};
+  const rows=pasang(bln),pil=rows.find(([a])=>a.id===kpiBanding)||rows[0];
+  const hasilnya=(a,b)=>{if(a.r==null||b.r==null)return'-';const d=a.arah===2?(b.k??0)-(a.k??0):(b.r-a.r)*(a.arah===3?1:-1);return d>0?'<span class="s Baik">Lebih baik</span>':d<0?'<span class="s Masalah">Menurun</span>':'Tetap'};
+  $('#app').innerHTML=`<section class="filter"><label>Sampai bulan <select onchange="bln=+this.value;render()">${opsi(BLN.map((b,i)=>[i+1,b]),bln)}</select></label><label>Bidang <select onchange="dash=this.value;kpiBanding=0;render()">${opsi([['ALL','Semua bidang'],...Object.entries(BIDANG)],dash)}</select></label><span>Nilai kinerja ${BLN[bln-1]}: ${A} <b>${nilai(bln,0)??'-'}</b> | ${B} <b>${nilai(bln,1)??'-'}</b> (${sama(bln).length} KPI yang datanya ada di kedua tahun)</span></section>
+  <div class="analisis"><section><h3>Nilai kinerja per bulan</h3><div class="g"><canvas id="p1"></canvas></div></section><section><h3>Realisasi: ${esc(pil?.[0].nama)}</h3><div class="g"><canvas id="p2"></canvas></div></section></div>
+  <section><table><tr><th>KPI (klik untuk grafik)<th>Satuan<th>Realisasi ${A}<th>Realisasi ${B}<th>Selisih<th>Perubahan<th>Capaian ${A}<th>Capaian ${B}<th>Hasil</tr>${rows.map(([a,b])=>{const ada=a.r!=null&&b.r!=null,d=ada?b.r-a.r:null;return`<tr onclick="kpiBanding=${a.id};render()"><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(a.r)}<td>${fmt(b.r)}<td>${fmt(d)}<td>${ada&&+a.r?(d/Math.abs(a.r)*100).toFixed(1)+'%':'-'}<td>${badge(a.k)}<td>${badge(b.k)}<td>${hasilnya(a,b)}`}).join('')}</table></section>`;
+  const dua=(id,f,type)=>grafik(id,type,BLN,TAHUN.map((y,j)=>({label:String(y),data:BLN.map((_,i)=>f(i+1,j,y)),backgroundColor:['#9aa9b5','#00677a'][j],borderColor:['#9aa9b5','#00677a'][j]})));
+  dua('#p1',(m,j)=>nilai(m,j),'line');
+  if(pil)dua('#p2',(m,j,y)=>data(pil[0].id,m,y).realisasi??null,'bar');
+},
 Analisis(){
   const x=baris(bln).filter(a=>a.bidang===area);
   $('#app').innerHTML=`<section class="filter"><select onchange="area=this.value;render()">${opsi(Object.entries(BIDANG),area)}</select>${pilihBulan()}<span>Nilai bidang: <b>${skor(x)?.toFixed(2)??'-'}</b></span></section><div class="analisis">${x.map(a=>`<section><h3>${esc(a.nama)} (${esc(a.satuan)}) ${badge(a.k)}</h3><div class="g"><canvas id="a${a.id}"></canvas></div></section>`).join('')}</div>`;
   x.forEach(a=>grafik('#a'+a.id,'line',BLN,[['Target','target','#ffc400'],['Realisasi','realisasi','#0a9396']].map(([label,f,c])=>({label,data:BLN.map((_,i)=>data(a.id,i+1)[f]),borderColor:c,backgroundColor:c})),{},i=>lihatData({kpi:a.id,bulan:i+1})));
 },
 Bulanan(){
-  $('#app').innerHTML=`<section class="filter">${pilihBulan()}<button class="utama" onclick="excel()">Unduh Excel</button></section><section><table><tr><th>KPI<th>Satuan<th>Target 2026 (Des)<th>Target bulan<th>Realisasi<th>Deviasi<th>Status<th></tr>${baris(bln).map(a=>{const e=bisaAdmin(),inp=(p,v)=>e?`<input class="n" type="number" step="any" id="${p}${a.id}" value="${v??''}">`:fmt(v);return`<tr><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(data(a.id,12).target)}<td>${inp('t',a.t)}<td>${inp('r',a.r)}<td>${a.k==null?'-':fmt(a.r-a.t)}<td>${badge(a.k)}<td>${e?`<button onclick="simpan(${a.id})">Simpan</button>`:''}`}).join('')}</table></section>`;
+  $('#app').innerHTML=`<section class="filter">${pilihBulan()}<button class="utama" onclick="excel()">Unduh Excel</button></section><section><table><tr><th>KPI<th>Satuan<th>Target ${tahun} (Des)<th>Target bulan<th>Realisasi<th>Deviasi<th>Status<th></tr>${baris(bln).map(a=>{const e=bisaAdmin(),inp=(p,v)=>e?`<input class="n" type="number" step="any" id="${p}${a.id}" value="${v??''}">`:fmt(v);return`<tr><td>${esc(a.nama)}<td>${esc(a.satuan)}<td>${fmt(data(a.id,12).target)}<td>${inp('t',a.t)}<td>${inp('r',a.r)}<td>${a.k==null?'-':fmt(a.r-a.t)}<td>${badge(a.k)}<td>${e?`<button onclick="simpan(${a.id})">Simpan</button>`:''}`}).join('')}</table></section>`;
 },
 async Input(){
   const h=await isianBulan();if(tab!=='Input')return;
@@ -153,23 +167,23 @@ Panduan(){
 function render(){
   charts.forEach(c=>c.destroy());charts=[];
   const gaya=getComputedStyle(document.documentElement);Chart.defaults.color=gaya.getPropertyValue('--mute');Chart.defaults.borderColor=gaya.getPropertyValue('--line');Chart.defaults.font.size=11;
-  const t=['Dashboard','Input','Bulanan','Analisis',...(me.peran==='petugas'?[]:['Data','Panel','Akun']),'Panduan'];
+  const t=['Dashboard','Banding','Input','Bulanan','Analisis',...(me.peran==='petugas'?[]:['Data','Panel','Akun']),'Panduan'];
   $('#nav').innerHTML=t.map(n=>`<button class="${n===tab?'on':''}" onclick="tab='${n}';render()"><svg viewBox="0 0 24 24"><path d="${IKON[n]}"/></svg>${label(n)}</button>`).join('');
-  $('#judul').textContent=tab==='Dashboard'?'Kinerja 2026':label(tab);
+  $('#judul').textContent=tab==='Dashboard'?'Kinerja '+tahun:label(tab);
   views[tab]();
 }
-async function muat(){kpi=cek(await db.from('kpi').select('*').order('id'));bul=cek(await db.from('bulanan').select('*').eq('tahun',2026));render()}
+async function muat(){kpi=cek(await db.from('kpi').select('*').order('id'));bul=cek(await db.from('bulanan').select('*').in('tahun',TAHUN));render()}
 async function upsert(t,row,on){cek(await db.from(t).upsert(row,{onConflict:on}))}
 const angka=v=>v===''?null:+v;
-async function simpan(id){if(!await bukaPin())return;await upsert('bulanan',{kpi_id:id,tahun:2026,bulan:bln,target:angka($('#t'+id).value),realisasi:angka($('#r'+id).value)},'kpi_id,tahun,bulan');await muat()}
+async function simpan(id){if(!await bukaPin())return;await upsert('bulanan',{kpi_id:id,tahun,bulan:bln,target:angka($('#t'+id).value),realisasi:angka($('#r'+id).value)},'kpi_id,tahun,bulan');await muat()}
 let pinSampai=0;
-const akhirBulan=()=>new Date(Date.UTC(2026,bln,0)).toISOString().slice(0,10);
-async function isianBulan(){return cek(await db.from('harian').select('*').gte('tanggal',`2026-${String(bln).padStart(2,'0')}-01`).lte('tanggal',akhirBulan()).order('tanggal',{ascending:false}))}
+const akhirBulan=()=>new Date(Date.UTC(tahun,bln,0)).toISOString().slice(0,10);
+async function isianBulan(){return cek(await db.from('harian').select('*').gte('tanggal',`${tahun}-${String(bln).padStart(2,'0')}-01`).lte('tanggal',akhirBulan()).order('tanggal',{ascending:false}))}
 async function bukaPanel(){if(!await bukaPin())return false;pinSampai=Date.now()+290000;if(tab==='Panel')render();return true}
 const masihBuka=async()=>Date.now()<pinSampai||await bukaPanel();
 const nilaiBaris=el=>[...el.closest('tr').querySelectorAll('input')].map(i=>i.value.trim());
 function hasil(res){if(!cek(res).length)return alert('Tidak ada yang berubah: database menolak (hak akses atau bulan terkunci).'),false;alert('Tersimpan');return true}
-async function koreksiResmi(el,id){const[t,r]=nilaiBaris(el);if(!await masihBuka())return;if(hasil(await db.from('bulanan').upsert({kpi_id:id,tahun:2026,bulan:bln,target:angka(t),realisasi:angka(r)},{onConflict:'kpi_id,tahun,bulan'}).select()))muat()}
+async function koreksiResmi(el,id){const[t,r]=nilaiBaris(el);if(!await masihBuka())return;if(hasil(await db.from('bulanan').upsert({kpi_id:id,tahun,bulan:bln,target:angka(t),realisasi:angka(r)},{onConflict:'kpi_id,tahun,bulan'}).select()))muat()}
 async function koreksiIsian(el,id){const[n,k,t]=nilaiBaris(el);if(n==='')return alert('Nilai tidak boleh kosong');if(!await masihBuka())return;if(hasil(await db.from('harian').update({nilai:+n,kendala:k,tindak_lanjut:t}).eq('id',id).select()))render()}
 async function hapusIsian(id){if(!confirm('Hapus isian ini?')||!await masihBuka())return;if(hasil(await db.from('harian').delete().eq('id',id).select()))render()}
 async function koreksiKpi(el,id){const[nama,satuan]=nilaiBaris(el);if(!nama)return alert('Nama tidak boleh kosong');if(!await masihBuka())return;if(hasil(await db.from('kpi').update({nama,satuan}).eq('id',id).select()))muat()}
@@ -178,7 +192,7 @@ async function simpanSebulan(tombol){
   for(const tr of document.querySelectorAll('#isi tr[data-id]')){
     const id=+tr.dataset.id,v=nilaiBaris(tr.firstElementChild),t=bisaAdmin()?v.shift():null,[n,kendala,tindak_lanjut]=v,d=data(id,bln);
     const target=bisaAdmin()?angka(t):d.target??null,realisasi=n===''?d.realisasi??null:+n;
-    if(target!==(d.target??null)||realisasi!==(d.realisasi??null))resmi.push({kpi_id:id,tahun:2026,bulan:bln,target,realisasi});
+    if(target!==(d.target??null)||realisasi!==(d.realisasi??null))resmi.push({kpi_id:id,tahun,bulan:bln,target,realisasi});
     if(n==='')continue;
     const x=lama.find(y=>y.kpi_id===id);
     if(x&&+x.nilai===+n&&(x.kendala??'')===kendala&&(x.tindak_lanjut??'')===tindak_lanjut)continue;
@@ -187,8 +201,9 @@ async function simpanSebulan(tombol){
     rows.push({tanggal:x?.tanggal??[akhirBulan(),hariIni()].sort()[0],kpi_id:id,nilai:+n,kendala,tindak_lanjut});
   }
   const adm=bisaAdmin();
+  if(rows.some(r=>r.tanggal<`${tahun}-${String(bln).padStart(2,'0')}-01`))return alert('Realisasi belum bisa diisi untuk bulan yang belum berjalan. Kosongkan kolom Realisasi; target tetap bisa disimpan.');
   if(!rows.length&&!(adm&&resmi.length))return alert('Tidak ada perubahan.');
-  if(!confirm(`Simpan data ${BLN[bln-1]} 2026?`+(adm&&resmi.length?` ${resmi.length} baris data resmi akan diubah.`:'')))return;
+  if(!confirm(`Simpan data ${BLN[bln-1]} ${tahun}?`+(adm&&resmi.length?` ${resmi.length} baris data resmi akan diubah.`:'')))return;
   if(adm&&(koreksi||resmi.length)&&!await bukaPin())return;
   tombol.disabled=true;
   try{
@@ -200,12 +215,12 @@ async function simpanSebulan(tombol){
 async function akun(body){const{data,error}=await db.functions.invoke('kelola-akun',{body});alert(error?(await error.context?.json?.().catch(()=>null))?.pesan||error.message:data.pesan);render()}
 function buat(e){e.preventDefault();akun({aksi:'buat',...Object.fromEntries(new FormData(e.target))})}
 function ubahStatus(user_id,aktif){const pin=prompt('PIN admin');if(pin)akun({aksi:'status',user_id,aktif,pin})}
-async function buka(e){e.preventDefault();cek(await db.from('buka_kunci').insert({tahun:2026,...Object.fromEntries(new FormData(e.target))}));alert('Kunci dibuka')}
+async function buka(e){e.preventDefault();cek(await db.from('buka_kunci').insert({tahun,...Object.fromEntries(new FormData(e.target))}));alert('Kunci dibuka')}
 async function excel(){
   const wb=new ExcelJS.Workbook(),tipis={style:'thin'},kotak={top:tipis,left:tipis,bottom:tipis,right:tipis};
   const isiWarna=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
   const lembar=(nama,judul,kepala,lebar)=>{const w=wb.addWorksheet(nama,{views:[{state:'frozen',xSplit:2,ySplit:4}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-    [judul,'PT PLN (Persero) ULP Nabire Kota','Tahun 2026'].forEach((t,i)=>{w.mergeCells(i+1,1,i+1,kepala.length);const c=w.getCell(i+1,1);c.value=t;c.font={bold:true,size:i?11:14};c.alignment={horizontal:'center'}});
+    [judul,'PT PLN (Persero) ULP Nabire Kota','Tahun '+tahun].forEach((t,i)=>{w.mergeCells(i+1,1,i+1,kepala.length);const c=w.getCell(i+1,1);c.value=t;c.font={bold:true,size:i?11:14};c.alignment={horizontal:'center'}});
     w.addRow(kepala).eachCell(c=>{c.font={bold:true};c.fill=isiWarna('FF9BC2E6');c.border=kotak;c.alignment={horizontal:'center',vertical:'middle',wrapText:true}});
     lebar.forEach((l,i)=>w.getColumn(i+1).width=l);return w};
   const rapi=r=>r.eachCell({includeEmpty:true},(c,i)=>{c.border=kotak;c.alignment={vertical:'middle',wrapText:i===2};if(typeof c.value==='number'&&!c.numFmt)c.numFmt='#,##0.###'});
@@ -218,7 +233,8 @@ async function excel(){
   TPL.c.forEach(([r,c,,s])=>km.getCell(r,c).style=structuredClone(TPL.s[s]));
   km.addImage(wb.addImage({base64:LOGO,extension:'png'}),{tl:{col:16,row:0},ext:{width:51,height:70}});
   const BULAN='JANUARI FEBRUARI MARET APRIL MEI JUNI JULI AGUSTUS SEPTEMBER OKTOBER NOVEMBER DESEMBER'.split(' ')[bln-1];
-  km.getCell('E8').value=BULAN;km.getCell('F8').value=null;km.getCell('I10').value=BULAN+' 2026';
+  km.eachRow(r=>r.eachCell(c=>{if(typeof c.value==='string')c.value=c.value.replace(/2026/g,tahun)}));
+  km.getCell('E8').value=BULAN;km.getCell('F8').value=null;km.getCell('I10').value=BULAN+' '+tahun;
   let total=0,apr=0;
   baris(bln).forEach((k,i)=>{const n=TPL.rows[i],set=(c,v)=>{const x=km.getCell(c+n);x.value=x.formula?{formula:x.formula,result:v??''}:v??null};
     const b=+km.getCell('G'+n).value||0,ada=k.k!=null,nl=ada?Math.min(Math.max(k.k,0),1)*b:0,na=ada?Math.min(Math.max(k.k,0),1.1)*b:0,st=status(k.k);total+=nl;apr+=na;
@@ -228,10 +244,10 @@ async function excel(){
   wb.calcProperties.fullCalcOnLoad=true;
   for(const[nm,f]of[['TARGET','target'],['REALISASI','realisasi']]){const w=lembar(nm,nm+' BULANAN',['No','Indikator Kinerja','Satuan',...BLN],[6,48,14,...BLN.map(()=>11)]);
     kpi.forEach((k,i)=>rapi(w.addRow([i+1,k.nama,k.satuan,...BLN.map((_,m)=>{const v=data(k.id,m+1)[f];return v==null?null:+v})])))}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`Kinerja-ULP-Nabire-Kota-${BLN[bln-1]}-2026.xlsx`;a.click();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=`Kinerja-ULP-Nabire-Kota-${BLN[bln-1]}-${tahun}.xlsx`;a.click();
 }
 function login(pesan=''){document.body.className='masuk';$('#nav').innerHTML=$('#who').innerHTML='';
-  $('#app').innerHTML=`<div class="login"><div class="hero"><div class="merek"><span class="petir">⚡</span><div>PLN<small>ULP Nabire Kota</small></div></div><div><h2>Dashboard Kinerja 2026</h2><p>Pantau target dan realisasi KPI, isi progres harian, dan tindak lanjuti kendala di satu tempat.</p></div><small>Khusus pegawai dan petugas yang terdaftar.</small></div>
+  $('#app').innerHTML=`<div class="login"><div class="hero"><div class="merek"><span class="petir">⚡</span><div>PLN<small>ULP Nabire Kota</small></div></div><div><h2>Dashboard Kinerja</h2><p>Pantau target dan realisasi KPI, isi progres harian, dan tindak lanjuti kendala di satu tempat.</p></div><small>Khusus pegawai dan petugas yang terdaftar.</small></div>
   <form onsubmit="masuk(event)"><h2>Masuk</h2><p class="salah" role="alert">${esc(pesan)}</p><label>Username<input name="username" required autofocus autocomplete="username"></label><label>Kata sandi<input name="password" type="password" required autocomplete="current-password"></label><label class="cek"><input type="checkbox" onchange="this.form.password.type=this.checked?'text':'password'"> Tampilkan kata sandi</label><button>Masuk</button><small>Lupa kata sandi? Hubungi admin bidang.</small></form></div>`}
 async function masuk(e){e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;b.textContent='Memeriksa…';
   const{error}=await db.auth.signInWithPassword({email:email(f.username.value),password:f.password.value});
